@@ -410,7 +410,7 @@ class DemoSupplierAdapter:
                 ],
                 sizes=["140cm"],
                 images=["/static/img/off-white-shoelaces.png"],
-                tags=["laces", "accessories", "easter_snurki"],
-                featured=True,
+                tags=["laces", "accessories"],
+                featured=False,
             ),
         ]

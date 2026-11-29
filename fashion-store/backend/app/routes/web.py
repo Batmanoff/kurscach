@@ -55,16 +55,28 @@ def inject_globals():
     }
 
 
+def _catalog_tail_last():
+    """Push accessory SKU SWG-OW-LACE-17 to the end of listings."""
+    from sqlalchemy import case
+
+    return case((Product.supplier_sku == "SWG-OW-LACE-17", 1), else_=0)
+
+
 @bp.get("/")
 def home():
     featured = (
         Product.query.filter_by(is_published=True, is_featured=True)
-        .order_by(Product.created_at.desc())
+        .order_by(_catalog_tail_last().asc(), Product.created_at.desc())
         .limit(8)
         .all()
     )
     if not featured:
-        featured = Product.query.filter_by(is_published=True).limit(8).all()
+        featured = (
+            Product.query.filter_by(is_published=True)
+            .order_by(_catalog_tail_last().asc(), Product.created_at.desc())
+            .limit(8)
+            .all()
+        )
     return render_template("home.html", featured=featured)
 
 
@@ -83,12 +95,13 @@ def catalog():
         query = query.filter(
             Product.name.ilike(like) | Product.brand.ilike(like) | Product.description.ilike(like)
         )
+    tail = _catalog_tail_last().asc()
     if sort == "price_asc":
-        query = query.order_by(Product.base_price_rub.asc())
+        query = query.order_by(tail, Product.base_price_rub.asc())
     elif sort == "price_desc":
-        query = query.order_by(Product.base_price_rub.desc())
+        query = query.order_by(tail, Product.base_price_rub.desc())
     else:
-        query = query.order_by(Product.created_at.desc())
+        query = query.order_by(tail, Product.created_at.desc())
     products = query.limit(48).all()
     categories = Category.query.order_by(Category.sort_order.asc()).all()
     return render_template(

@@ -1,8 +1,13 @@
 from flask import Blueprint, jsonify, request
+from sqlalchemy import case
 
 from app.models import Category, Product
 
 bp = Blueprint("products", __name__)
+
+
+def _tail_last():
+    return case((Product.supplier_sku == "SWG-OW-LACE-17", 1), else_=0)
 
 
 @bp.get("")
@@ -28,12 +33,13 @@ def list_products():
     if featured in ("1", "true", "yes"):
         q = q.filter_by(is_featured=True)
 
+    tail = _tail_last().asc()
     if sort == "price_asc":
-        q = q.order_by(Product.base_price_rub.asc())
+        q = q.order_by(tail, Product.base_price_rub.asc())
     elif sort == "price_desc":
-        q = q.order_by(Product.base_price_rub.desc())
+        q = q.order_by(tail, Product.base_price_rub.desc())
     else:
-        q = q.order_by(Product.created_at.desc())
+        q = q.order_by(tail, Product.created_at.desc())
 
     pagination = q.paginate(page=page, per_page=per_page, error_out=False)
     return jsonify(
