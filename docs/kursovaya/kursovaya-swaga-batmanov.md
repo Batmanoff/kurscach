@@ -388,17 +388,17 @@ II. Основные источники
 В приложении приведены исходные тексты автоматизированных тестов информационной системы «Swaga»: фикстуры pytest и дымовой модуль HTTP-проверок. Полные листинги файлов `tests/conftest.py` и `tests/test_smoke.py` сопровождаются снимками экрана рабочей машины разработчика. Результат успешного прогона в терминале Windows PowerShell приведён ниже. Запуск выполнялся из каталога fashion-store/backend командой `python -m pytest -v --tb=short tests`; все пять тестов завершились со статусом PASSED.
 
 
-![Результат выполнения автотестов pytest](media/17-pytest-terminal.png)
+![pytest](media/17-pytest-terminal.png)
 
-*Результат выполнения автотестов pytest*
+*pytest*
 
 
 Файл tests/conftest.py
 
 
-![Листинг файла tests/conftest.py](media/18-listing-conftest.png)
+![tests/conftest.py](media/18-listing-conftest.png)
 
-*Листинг файла tests/conftest.py*
+*tests/conftest.py*
 
 
 ```python
@@ -433,9 +433,9 @@ def client(app):
 Файл tests/test_smoke.py
 
 
-![Листинг файла tests/test_smoke.py](media/19-listing-test-smoke.png)
+![tests/test_smoke.py](media/19-listing-test-smoke.png)
 
-*Листинг файла tests/test_smoke.py*
+*tests/test_smoke.py*
 
 
 ```python
@@ -471,4 +471,4 @@ def test_login_page(client):
 
 Примечание для вставки в МойОфис / Word
 
-Формат А4; поля слева 30 мм, справа 15 мм, сверху и снизу 20 мм; шрифт Times New Roman или XO Thames 12–14 пт; межстрочный интервал 1,5; абзацный отступ 1,25 см. Подписи к снимкам приложения — только описательные («Результат выполнения автотестов pytest», «Листинг файла tests/conftest.py», «Листинг файла tests/test_smoke.py»), без нумерации «Рисунок N». Таблицу 1 (приёмочные тест-кейсы) рекомендуется набрать сеткой редактора: столбцы ID | Проверка | Ожидаемый результат | Уровень.
+Формат А4; поля слева 30 мм, справа 15 мм, сверху и снизу 20 мм; шрифт Times New Roman или XO Thames 12–14 пт; межстрочный интервал 1,5; абзацный отступ 1,25 см. Подписи к снимкам приложения — имена файлов/модуля (`pytest`, `tests/conftest.py`, `tests/test_smoke.py`), без нумерации «Рисунок N». Таблицу 1 (приёмочные тест-кейсы) рекомендуется набрать сеткой редактора: столбцы ID | Проверка | Ожидаемый результат | Уровень.
