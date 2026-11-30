@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -27,6 +28,14 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
     app.config.from_object(cfg)
     app.config.setdefault("STORE_NAME", "Swaga")
     app.config.setdefault("PERMANENT_SESSION_LIFETIME", timedelta(days=14))
+
+    # Trust Render / other reverse proxies for HTTPS redirects and secure cookies.
+    if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+        app.config["SESSION_COOKIE_SECURE"] = True
+        app.config["REMEMBER_COOKIE_SECURE"] = True
 
     storage_uri = getattr(cfg, "RATELIMIT_STORAGE_URI", None) or "memory://"
     if not str(storage_uri).startswith(("memory://", "redis://", "rediss://")):

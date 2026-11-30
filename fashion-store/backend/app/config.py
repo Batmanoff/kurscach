@@ -33,9 +33,15 @@ class Config:
         if o.strip()
     ]
 
-    BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:5000")
+    # Render sets RENDER_EXTERNAL_URL; fall back to local dev.
+    _public = (
+        os.getenv("BACKEND_URL")
+        or os.getenv("RENDER_EXTERNAL_URL")
+        or "http://127.0.0.1:5000"
+    ).rstrip("/")
+    BACKEND_URL = _public
     # Same origin as Flask Jinja UI by default (Next.js is optional).
-    FRONTEND_URL = os.getenv("FRONTEND_URL", BACKEND_URL)
+    FRONTEND_URL = (os.getenv("FRONTEND_URL") or _public).rstrip("/")
     STORE_NAME = os.getenv("STORE_NAME", "Swaga")
 
     YOOKASSA_SHOP_ID = os.getenv("YOOKASSA_SHOP_ID", "").strip()
