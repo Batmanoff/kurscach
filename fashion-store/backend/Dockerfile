@@ -15,6 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Demo catalog for free/SQLite stand (idempotent enough for cold start).
+RUN python seed.py || true
+
 EXPOSE 5000
 
 CMD ["gunicorn", "-b", "0.0.0.0:5000", "-w", "2", "run:app"]

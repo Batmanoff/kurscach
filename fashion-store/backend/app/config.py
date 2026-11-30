@@ -4,10 +4,17 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load repo-root .env then local overrides (never commit secrets).
-_root_env = Path(__file__).resolve().parents[3] / ".env"
-load_dotenv(_root_env)
-load_dotenv()
+# Load nearest .env files (repo root and/or backend). Safe when Docker
+# context is fashion-store/backend only (fewer path parents than a full clone).
+_here = Path(__file__).resolve().parent
+for _depth in (1, 2, 3, 4):
+    try:
+        _candidate = _here.parents[_depth] / ".env"
+    except IndexError:
+        break
+    if _candidate.is_file():
+        load_dotenv(_candidate)
+load_dotenv()  # cwd / process env overrides
 
 
 class Config:
