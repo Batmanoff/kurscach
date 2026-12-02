@@ -1,4 +1,4 @@
-# Swaga — one-click test runners (Windows)
+﻿# Swaga — one-click test runners (Windows)
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("smoke", "selenium", "locust", "postman", "all")]
@@ -19,19 +19,36 @@ function Write-Ru([string]$msg, [string]$color = "White") {
 }
 
 function Find-Python {
-    foreach ($cmd in @("py -3", "python", "python3")) {
+    # Prefer py launcher; skip Microsoft Store stubs that only print "Python"
+    foreach ($cmd in @("py -3", "py", "python", "python3")) {
         try {
             $parts = $cmd -split " "
             $exe = $parts[0]
             $verArgs = @($parts | Select-Object -Skip 1) + @("--version")
             $out = & $exe @verArgs 2>&1 | Out-String
-            if ($LASTEXITCODE -eq 0 -or $out -match "Python 3") {
-                # Skip Microsoft Store stub that only prints "Python"
-                if ($out -match "Python 3\.\d+") { return $cmd }
-            }
+            if ($out -match "Python 3\.\d+") { return $cmd }
         } catch { }
     }
     return $null
+}
+
+function Invoke-Native {
+    # Run an external exe; stream output to the host; return only exit code.
+    # (Assigning & nativeExe output to a variable would capture stdout as the "return value".)
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$ArgumentList
+    )
+    & $FilePath @ArgumentList 2>&1 | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) {
+            Write-Host $_.ToString()
+        } else {
+            Write-Host $_
+        }
+    }
+    return [int]$LASTEXITCODE
 }
 
 function Ensure-Venv {
@@ -58,11 +75,15 @@ function Ensure-Venv {
     }
 
     Write-Ru "[..] pip install (requirements + dev)..." "Yellow"
-    & $VenvPython -m pip install --upgrade pip --quiet
-    & $VenvPython -m pip install -r "$Backend\requirements.txt" -r "$Backend\requirements-dev.txt" --quiet
-    if ($LASTEXITCODE -ne 0) {
-        Write-Ru "[ошибка] pip install не удался" "Red"
-        exit 1
+    $pipUpgrade = Invoke-Native $VenvPython -m pip install --upgrade pip --quiet
+    if ($pipUpgrade -ne 0) {
+        Write-Ru "[ошибка] pip upgrade не удался (exit $pipUpgrade)" "Red"
+        exit $pipUpgrade
+    }
+    $pipInstall = Invoke-Native $VenvPython -m pip install -r "$Backend\requirements.txt" -r "$Backend\requirements-dev.txt" --quiet
+    if ($pipInstall -ne 0) {
+        Write-Ru "[ошибка] pip install не удался (exit $pipInstall)" "Red"
+        exit $pipInstall
     }
     Write-Ru "[ok] Используем: $VenvPython" "Green"
 }
@@ -90,8 +111,7 @@ function Invoke-Smoke {
     Write-Ru "=== Дымовые тесты pytest (tests/test_smoke.py) ===" "Cyan"
     Push-Location $Backend
     try {
-        & $VenvPython -m pytest -v tests\test_smoke.py
-        return $LASTEXITCODE
+        return (Invoke-Native $VenvPython -m pytest -v tests\test_smoke.py)
     } finally {
         Pop-Location
     }
@@ -104,8 +124,7 @@ function Invoke-Selenium {
     $env:SITE_PUBLIC_URL = $SiteUrl
     Push-Location $Backend
     try {
-        & $VenvPython -m pytest -v tests\e2e\test_selenium_ui.py
-        return $LASTEXITCODE
+        return (Invoke-Native $VenvPython -m pytest -v tests\e2e\test_selenium_ui.py)
     } finally {
         Pop-Location
     }
@@ -119,9 +138,8 @@ function Invoke-Locust {
     if (-not (Test-Path $Reports)) { New-Item -ItemType Directory -Path $Reports | Out-Null }
     Push-Location $Backend
     try {
-        & $VenvPython -m locust -f tests\load\locustfile.py --host $SiteUrl `
-            --headless -u 10 -r 2 -t 30s --csv "reports\load"
-        return $LASTEXITCODE
+        return (Invoke-Native $VenvPython -m locust -f tests\load\locustfile.py --host $SiteUrl `
+            --headless -u 10 -r 2 -t 30s --csv "reports\load")
     } finally {
         Pop-Location
     }

@@ -1,11 +1,11 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Swaga — Postman-маршруты (HTTP)
+title Swaga - Postman routes (HTTP)
 echo.
-echo  Те же маршруты, что в Swaga.postman_collection.json
-echo  Коллекция: docs\kursovaya\postman\Swaga.postman_collection.json
-echo  Нужен запущенный стенд (start.bat).
+echo  Same routes as Swaga.postman_collection.json
+echo  Collection: docs\kursovaya\postman\Swaga.postman_collection.json
+echo  Requires running site (start.bat).
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-tests.ps1" -Mode postman
 echo.
