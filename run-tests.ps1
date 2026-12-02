@@ -153,10 +153,36 @@ function Invoke-Selenium {
     }
 }
 
+function Write-LocustSummary {
+    param(
+        [string]$ReportsDir,
+        [int]$Users,
+        [int]$SpawnRate
+    )
+    $reqs = "?"
+    $fails = "?"
+    $statsPath = Join-Path $ReportsDir "load_stats.csv"
+    if (Test-Path $statsPath) {
+        try {
+            $rows = Import-Csv -Path $statsPath
+            $agg = $rows | Where-Object { $_.Name -eq "Aggregated" } | Select-Object -Last 1
+            if ($agg) {
+                $reqs = $agg."Request Count"
+                $fails = $agg."Failure Count"
+            }
+        } catch { }
+    }
+    Write-Ru ""
+    Write-Ru "итог: $Users юзеров (spawn $SpawnRate/с), запросов $reqs, фейлов $fails" "Cyan"
+}
+
 function Invoke-Locust {
     Write-Ru ""
-    Write-Ru "Гоняю locust (30 сек, 10 юзеров)" "Cyan"
+    Write-Ru "Locust" "Cyan"
     Require-Site
+    $users = 10
+    $spawn = 2
+    $runFor = if ($env:LOCUST_TIME) { $env:LOCUST_TIME } else { "30s" }
     $Reports = Join-Path $Backend "reports"
     if (-not (Test-Path $Reports)) { New-Item -ItemType Directory -Path $Reports | Out-Null }
     Push-Location $Backend
@@ -166,12 +192,14 @@ function Invoke-Locust {
             "-f", "tests\load\locustfile.py",
             "--host", $SiteUrl,
             "--headless",
-            "-u", "10",
-            "-r", "2",
-            "-t", "30s",
+            "-u", "$users",
+            "-r", "$spawn",
+            "-t", "$runFor",
             "--csv", "reports\load"
         )
-        return (Get-NativeExit)
+        $code = Get-NativeExit
+        Write-LocustSummary -ReportsDir $Reports -Users $users -SpawnRate $spawn
+        return $code
     } finally {
         Pop-Location
     }
