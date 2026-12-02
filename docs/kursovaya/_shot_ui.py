@@ -1,25 +1,18 @@
-"""Capture Swaga UI screenshots for coursework (no easter hover)."""
+"""Capture Swaga UI screenshots for coursework."""
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:5000"
-STORE = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media\kursovaya"
-)
-REPO = Path(r"C:\Users\batma\Projects\kurscach\docs\kursovaya\media")
-STORE.mkdir(parents=True, exist_ok=True)
+REPO = Path(__file__).resolve().parent / "media"
 REPO.mkdir(parents=True, exist_ok=True)
 
 
 def save(page, name: str, full: bool = True) -> None:
-    path = STORE / name
+    path = REPO / name
     page.screenshot(path=str(path), full_page=full)
-    shutil.copy2(path, REPO / name)
     print("saved", name, path.stat().st_size)
 
 

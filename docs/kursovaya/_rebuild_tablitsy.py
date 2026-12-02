@@ -11,12 +11,8 @@ from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parent
 DESKTOP = Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens")
-STORE_DOCS = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\docs"
-)
 
-# Maslovsky-style result markers (ASCII-safe dashes, no special boxes)
+# Result markers (ASCII dashes)
 RESULT = "пройдено -   провалено -   заблокировано -"
 
 TABLES = [
@@ -413,10 +409,8 @@ def main():
     targets = [
         ROOT,
         DESKTOP,
-        STORE_DOCS,
     ]
     DESKTOP.mkdir(parents=True, exist_ok=True)
-    STORE_DOCS.mkdir(parents=True, exist_ok=True)
 
     results = []
     for folder in targets:

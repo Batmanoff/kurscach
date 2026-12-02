@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Maslovsky-style GOST test-case tables → DOCX + PNG for Swaga coursework."""
+"""GOST test-case tables → DOCX + PNG for Swaga coursework."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,16 +15,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent
 REPO_MEDIA = ROOT / "media"
 DESKTOP = Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens")
-STORE_DOCS = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\docs"
-)
-STORE_MEDIA = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-)
 
-# Maslovsky-style result cell (checkboxes with dash placeholders)
+# Result cell (checkboxes with dash placeholders)
 RESULT_PASSED = "пройдено ■   провалено □   заблокировано □"
 
 TABLES = [
@@ -321,7 +313,7 @@ def add_testcase_table(doc, spec: dict):
 
     r = 1
     for section_name, steps in spec["sections"]:
-        # merged section header row (Maslovsky look)
+        # merged section header row
         cell0 = table.rows[r].cells[0]
         cell0.merge(table.rows[r].cells[3])
         _write_cell(cell0, section_name, bold=True, center=True, size=11)
@@ -476,7 +468,7 @@ def render_table_png(spec: dict, out_paths: list[Path]):
     for text, font in caption_lines:
         tw = draw.textlength(text, font=font)
         x = (page_w - tw) / 2 if font is font_cap_b or text.startswith("Таблица") or text == spec["title"] else margin
-        # Maslovsky: table number + title centered; function left-aligned often — keep number/title centered
+        # table number + title centered
         if text.startswith("Функция") or text.startswith("Связанный"):
             x = margin
         else:
@@ -530,7 +522,6 @@ def main():
     docx_name = "tablitsy-swaga.docx"
     docx_targets = [
         ROOT / docx_name,
-        STORE_DOCS / docx_name,
         DESKTOP / docx_name,
     ]
     build_docx(docx_targets)
@@ -545,10 +536,6 @@ def main():
         for name in names:
             outs.append(REPO_MEDIA / name)
             outs.append(DESKTOP / name)
-            outs.append(STORE_MEDIA / name)
-            # also under store kursovaya media if used
-            outs.append(STORE_MEDIA / "kursovaya" / name)
-        # unique by resolving once via set of strings
         uniq = []
         seen = set()
         for p in outs:

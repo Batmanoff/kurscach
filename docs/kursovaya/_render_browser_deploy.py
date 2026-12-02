@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Create Render Web Service via Edge (reuse logged-in Google/Render session)."""
+"""One-off helper: open Render in Edge and create Web Service for this repo."""
 from __future__ import annotations
 
 import json

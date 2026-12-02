@@ -6,18 +6,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Ellipse, Rectangle
 
-STORE = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media\kursovaya"
-)
-REPO = Path(r"C:\Users\batma\Projects\kurscach\docs\kursovaya\media")
-STORE.mkdir(parents=True, exist_ok=True)
+REPO = Path(__file__).resolve().parent / "media"
 REPO.mkdir(parents=True, exist_ok=True)
 
 
 def save(fig, name: str) -> None:
-    for d in (STORE, REPO):
-        fig.savefig(d / name, dpi=160, bbox_inches="tight", facecolor="white")
+    fig.savefig(REPO / name, dpi=160, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print("ok", name)
 

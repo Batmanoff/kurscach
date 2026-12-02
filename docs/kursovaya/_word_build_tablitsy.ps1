@@ -4,10 +4,8 @@ $ErrorActionPreference = "Stop"
 
 $repo = "C:\Users\batma\Projects\kurscach\docs\kursovaya"
 $desktop = "C:\Users\batma\Desktop\Swaga-kursovaya-screens"
-$store = "C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\docs"
-$storeMedia = "C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
 $repoMedia = Join-Path $repo "media"
-New-Item -ItemType Directory -Force -Path $desktop, $store, $storeMedia, (Join-Path $storeMedia "kursovaya"), $repoMedia | Out-Null
+New-Item -ItemType Directory -Force -Path $desktop, $repoMedia | Out-Null
 
 $RESULT = "пройдено -   провалено -   заблокировано -"
 
@@ -251,9 +249,7 @@ for ($i = 1; $i -le 5; $i++) {
     (Join-Path $desktop "Таблица $i Word.png"),
     (Join-Path $desktop "table-0$i-word-proof.png"),
     (Join-Path $repoMedia "Таблица $i Word.png"),
-    (Join-Path $repoMedia "table-0$i-word-proof.png"),
-    (Join-Path $storeMedia "Таблица $i Word.png"),
-    (Join-Path $storeMedia "kursovaya\Таблица $i Word.png")
+    (Join-Path $repoMedia "table-0$i-word-proof.png")
   )
   foreach ($out in $outs) {
     $img.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -267,7 +263,7 @@ $doc.Close($false)
 $word.Quit()
 [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
 
-foreach ($folder in @($desktop, $store)) {
+foreach ($folder in @($desktop)) {
   Copy-Item -Force $primaryDocx (Join-Path $folder "tablitsy-swaga.docx")
   Copy-Item -Force $primaryRtf (Join-Path $folder "tablitsy-swaga.rtf")
   Write-Output "COPY docx/rtf -> $folder"
@@ -296,7 +292,7 @@ foreach ($spec in $tables) {
   [void]$sb.AppendLine("")
 }
 $utf8bom = New-Object System.Text.UTF8Encoding $true
-foreach ($folder in @($repo, $desktop, $store)) {
+foreach ($folder in @($repo, $desktop)) {
   $tp = Join-Path $folder "tablitsy-swaga.txt"
   [System.IO.File]::WriteAllText($tp, $sb.ToString(), $utf8bom)
   Write-Output "TXT $tp size=$((Get-Item $tp).Length)"

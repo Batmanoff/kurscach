@@ -9,10 +9,6 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent
 REPO_MEDIA = ROOT / "media"
 DESKTOP = Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens")
-STORE_MEDIA = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-)
 
 LOG = DESKTOP / "pytest-output.txt"
 
@@ -136,8 +132,6 @@ def main():
         outs += [
             DESKTOP / name,
             REPO_MEDIA / name,
-            STORE_MEDIA / name,
-            STORE_MEDIA / "kursovaya" / name,
         ]
     # dedupe
     seen, uniq = set(), []
@@ -170,8 +164,6 @@ def main():
         compact_outs += [
             DESKTOP / name,
             REPO_MEDIA / name,
-            STORE_MEDIA / name,
-            STORE_MEDIA / "kursovaya" / name,
         ]
     seen2, uniq2 = set(), []
     for p in compact_outs:

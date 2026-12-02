@@ -16,10 +16,6 @@ BACKEND = ROOT.parents[1] / "fashion-store" / "backend"
 PY = BACKEND / ".venv" / "Scripts" / "python.exe"
 DESKTOP = Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens")
 REPO_MEDIA = ROOT / "media"
-STORE_MEDIA = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-)
 BASE = os.environ.get("SITE_PUBLIC_URL", "http://127.0.0.1:5000").rstrip("/")
 
 
@@ -40,8 +36,6 @@ def save_png(img: Image.Image, names: list[str]):
         targets += [
             DESKTOP / name,
             REPO_MEDIA / name,
-            STORE_MEDIA / name,
-            STORE_MEDIA / "kursovaya" / name,
         ]
     for path in targets:
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Appendix screenshots: code listings + pytest terminal (Maslovsky-style)."""
+"""Appendix screenshots: code listings + pytest terminal."""
 from __future__ import annotations
 
 import subprocess
@@ -11,10 +11,6 @@ ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT.parents[1] / "fashion-store" / "backend"
 REPO_MEDIA = ROOT / "media"
 DESKTOP = Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens")
-STORE_MEDIA = Path(
-    r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-    r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-)
 
 PY = BACKEND / ".venv" / "Scripts" / "python.exe"
 
@@ -42,8 +38,6 @@ def _targets(names: list[str]) -> list[Path]:
         outs += [
             DESKTOP / name,
             REPO_MEDIA / name,
-            STORE_MEDIA / name,
-            STORE_MEDIA / "kursovaya" / name,
         ]
     seen, uniq = set(), []
     for p in outs:

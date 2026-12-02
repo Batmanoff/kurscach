@@ -2,8 +2,6 @@
 $ErrorActionPreference = "Stop"
 $repo = "C:\Users\batma\Projects\kurscach\docs\kursovaya"
 $desktop = "C:\Users\batma\Desktop\Swaga-kursovaya-screens"
-$storeDocs = "C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\docs"
-$storeMedia = "C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
 $repoMedia = Join-Path $repo "media"
 $py = "C:\Users\batma\Projects\kurscach\fashion-store\backend\.venv\Scripts\python.exe"
 $docx = Join-Path $repo "tablitsy-swaga.docx"
@@ -64,8 +62,6 @@ tmp = Path(r'$tmpDir')
 outs_dirs = [
     Path(r'$desktop'),
     Path(r'$repoMedia'),
-    Path(r'$storeMedia'),
-    Path(r'$storeMedia') / 'kursovaya',
 ]
 for d in outs_dirs:
     d.mkdir(parents=True, exist_ok=True)
@@ -90,7 +86,7 @@ print('DONE_SHOTS')
 "@
 
 # Sync DOCX/RTF/TXT copies
-foreach ($folder in @($desktop, $storeDocs)) {
+foreach ($folder in @($desktop)) {
   Copy-Item -Force $docx (Join-Path $folder "tablitsy-swaga.docx")
   Copy-Item -Force (Join-Path $repo "tablitsy-swaga.rtf") (Join-Path $folder "tablitsy-swaga.rtf")
   Copy-Item -Force (Join-Path $repo "tablitsy-swaga.txt") (Join-Path $folder "tablitsy-swaga.txt") -ErrorAction SilentlyContinue

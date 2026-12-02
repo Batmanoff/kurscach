@@ -1,16 +1,14 @@
-﻿# Copy user's «КУРСАЧ ПРИМЕР», rebuild §3.2 test tables (Maslovsky layout + Swaga content).
+﻿# Copy «КУРСАЧ ПРИМЕР», rebuild §3.2 test tables (Swaga content).
 $ErrorActionPreference = "Stop"
 
 $src = "C:\Users\batma\OneDrive\Desktop\КУРСАЧ ПРИМЕР.docx"
 $repo = "C:\Users\batma\Projects\kurscach\docs\kursovaya"
 $desktop = "C:\Users\batma\Desktop\Swaga-kursovaya-screens"
-$storeDocs = "C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\docs"
-$storeMedia = "C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
 $repoMedia = Join-Path $repo "media"
 $py = "C:\Users\batma\Projects\kurscach\fashion-store\backend\.venv\Scripts\python.exe"
 $outName = "КУРСАЧ-Swaga-razdel-3.2.docx"
 
-New-Item -ItemType Directory -Force -Path $desktop, $storeDocs, $storeMedia, (Join-Path $storeMedia "kursovaya"), $repoMedia | Out-Null
+New-Item -ItemType Directory -Force -Path $desktop, $repoMedia | Out-Null
 
 $work = Join-Path $desktop $outName
 Copy-Item -LiteralPath $src -Destination $work -Force
@@ -170,7 +168,7 @@ function Insert-TestTable($doc, $word, $range, $spec) {
   $r = 2
   foreach ($row in $spec.Rows) {
     if ($row.Kind -eq "section") {
-      # Maslovsky: merged section header across 4 columns
+      # merged section header across 4 columns
       $tbl.Cell($r, 1).Merge($tbl.Cell($r, 4)) | Out-Null
       Set-CellText $tbl.Cell($r, 1) ([string]$row.Label) $true $true
     } else {
@@ -307,7 +305,7 @@ $word.Quit()
 from pathlib import Path
 import pymupdf as fitz
 tmp = Path(r'$tmpDir')
-dirs = [Path(r'$desktop'), Path(r'$repoMedia'), Path(r'$storeMedia'), Path(r'$storeMedia')/'kursovaya']
+dirs = [Path(r'$desktop'), Path(r'$repoMedia')]
 for d in dirs: d.mkdir(parents=True, exist_ok=True)
 for i in range(1,6):
     doc = fitz.open(tmp / f'table-{i:02d}.pdf')
@@ -321,17 +319,12 @@ for i in range(1,6):
 print('DONE_SHOTS')
 "@
 
-# Copy DOCX to repo + store
+# Copy DOCX to repo + desktop
 $repoOut = Join-Path $repo $outName
-$storeOut = Join-Path $storeDocs $outName
 Copy-Item -LiteralPath $work -Destination $repoOut -Force
-Copy-Item -LiteralPath $work -Destination $storeOut -Force
-# Also keep a clear English alias in repo
 Copy-Item -LiteralPath $work -Destination (Join-Path $repo "kursovaya-primer-swaga-3.2.docx") -Force
-Copy-Item -LiteralPath $work -Destination (Join-Path $storeDocs "kursovaya-primer-swaga-3.2.docx") -Force
 Copy-Item -LiteralPath $work -Destination (Join-Path $desktop "kursovaya-primer-swaga-3.2.docx") -Force
 
 Write-Output "OUT $work"
 Write-Output "OUT $repoOut"
-Write-Output "OUT $storeOut"
 Write-Output "DONE"

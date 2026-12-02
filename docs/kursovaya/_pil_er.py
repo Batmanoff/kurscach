@@ -142,27 +142,15 @@ def main() -> None:
     draw_er(False).save(p3)
 
     dirs = [
-        Path(r"C:\Users\batma\Projects\kurscach\docs\kursovaya\media"),
+        Path(__file__).resolve().parent / "media",
         Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens"),
-        Path(
-            r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-            r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media\kursovaya"
-        ),
-        Path(
-            r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-            r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-        ),
     ]
     for d in dirs:
         publish(p2, d / "Рисунок 2.png")
         publish(p2, d / "fig02-er-logical.png")
         publish(p3, d / "Рисунок 3.png")
         publish(p3, d / "fig03-er-physical.png")
-    store_media = Path(
-        r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-        r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-    )
-    publish(p2, store_media / "risunok-2-fixed-er.png")
+    publish(p2, dirs[0] / "risunok-2-fixed-er.png")
 
 
 if __name__ == "__main__":

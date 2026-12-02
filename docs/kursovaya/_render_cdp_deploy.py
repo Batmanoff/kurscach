@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Attach to Edge CDP :9222 and create Render Web Service for kurscach."""
+"""Attach to Edge remote debugging and create Render Web Service."""
 from __future__ import annotations
 
 import json

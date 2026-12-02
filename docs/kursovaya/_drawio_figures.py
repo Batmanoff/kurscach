@@ -8,16 +8,8 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Ellipse, Rectang
 from matplotlib.lines import Line2D
 
 OUT_DIRS = [
-    Path(r"C:\Users\batma\Projects\kurscach\docs\kursovaya\media"),
+    Path(__file__).resolve().parent / "media",
     Path(r"C:\Users\batma\Desktop\Swaga-kursovaya-screens"),
-    Path(
-        r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-        r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media\kursovaya"
-    ),
-    Path(
-        r"C:\Users\batma\AppData\Local\Cursor\AgentStores\cursor_agent_stores"
-        r"\bc-d722bd0a-0447-4b63-aad2-3cd2e9b5400f\files\media"
-    ),
 ]
 
 HEADER = "#F5F5F5"
