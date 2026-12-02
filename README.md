@@ -9,6 +9,20 @@ Street & sport магазин на **Python / Flask + Jinja2** (SQLite). Оди�
 3. Откройте http://127.0.0.1:5000  
 4. Остановка: **`stop.bat`**.
 
+## Тесты (Windows)
+
+Один клик из корня репо (создают/используют `fashion-store\backend\.venv`, `py -3` — не Store-заглушка):
+
+| Батник | Что гоняет |
+|---|---|
+| `test-smoke.bat` | pytest `tests/test_smoke.py` (сервер не нужен) |
+| `test-selenium.bat` | Selenium Edge E2E (нужен `start.bat` или `SITE_PUBLIC_URL`) |
+| `test-postman.bat` | HTTP-маршруты как в Postman-коллекции (нужен стенд) |
+| `test-locust.bat` | Locust headless 30с (нужен стенд) |
+| `test-all.bat` | smoke, затем остальные если стенд поднят |
+
+Логика: `run-tests.ps1` (UTF-8 с BOM). Если стенд не запущен, selenium/postman/locust завершатся с понятным сообщением.
+
 ## Учебные аккаунты
 
 | | Email | Пароль |
