@@ -13,6 +13,7 @@ $Backend = Join-Path $Root "fashion-store\backend"
 $VenvPython = Join-Path $Backend ".venv\Scripts\python.exe"
 $PostmanCollection = Join-Path $Root "docs\kursovaya\postman\Swaga.postman_collection.json"
 $SiteUrl = if ($env:SITE_PUBLIC_URL) { $env:SITE_PUBLIC_URL.TrimEnd("/") } else { "http://127.0.0.1:5000" }
+$script:NativeExit = 0
 
 function Write-Ru([string]$msg, [string]$color = "White") {
     Write-Host $msg -ForegroundColor $color
@@ -33,19 +34,19 @@ function Find-Python {
 }
 
 function Invoke-Native {
-    # Run external exe; print output; return only exit code.
+    # Run external exe; print to host; store exit in $script:NativeExit (NOT via return/pipeline).
     # Don't name exe param FilePath: -f binds to -FilePath and breaks locust -f ....
-    # Pass args via -ArgumentList only.
-    # Locust logs to stderr; with Stop + 2>&1 that would kill the script - soften here.
     param(
         [Parameter(Mandatory = $true)]
         [string]$Exe,
         [Parameter(Mandatory = $false)]
         [string[]]$ArgumentList = @()
     )
+    $script:NativeExit = 0
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
+        # Out-Host keeps stdout off the success stream so callers don't capture pytest text as $code
         & $Exe @ArgumentList 2>&1 | ForEach-Object {
             if ($_ -is [System.Management.Automation.ErrorRecord]) {
                 $t = $_.ToString()
@@ -53,11 +54,17 @@ function Invoke-Native {
             } else {
                 Write-Host $_
             }
+        } | Out-Null
+        if ($null -ne $LASTEXITCODE) {
+            $script:NativeExit = [int]$LASTEXITCODE
         }
-        return [int]$LASTEXITCODE
     } finally {
         $ErrorActionPreference = $prevEap
     }
+}
+
+function Get-NativeExit {
+    return [int]$script:NativeExit
 }
 
 function Ensure-Venv {
@@ -84,20 +91,20 @@ function Ensure-Venv {
     }
 
     Write-Ru "pip install..." "Yellow"
-    $pipUpgrade = Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pip", "install", "--upgrade", "pip", "--quiet")
-    if ($pipUpgrade -ne 0) {
-        Write-Ru "pip upgrade упал ($pipUpgrade)" "Red"
-        exit $pipUpgrade
+    Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pip", "install", "--upgrade", "pip", "--quiet")
+    if ((Get-NativeExit) -ne 0) {
+        Write-Ru "pip upgrade упал ($(Get-NativeExit))" "Red"
+        exit (Get-NativeExit)
     }
-    $pipInstall = Invoke-Native -Exe $VenvPython -ArgumentList @(
+    Invoke-Native -Exe $VenvPython -ArgumentList @(
         "-m", "pip", "install",
         "-r", "$Backend\requirements.txt",
         "-r", "$Backend\requirements-dev.txt",
         "--quiet"
     )
-    if ($pipInstall -ne 0) {
-        Write-Ru "pip install упал ($pipInstall)" "Red"
-        exit $pipInstall
+    if ((Get-NativeExit) -ne 0) {
+        Write-Ru "pip install упал ($(Get-NativeExit))" "Red"
+        exit (Get-NativeExit)
     }
     Write-Ru "venv ок: $VenvPython" "Green"
 }
@@ -125,7 +132,8 @@ function Invoke-Smoke {
     Write-Ru "Гоняю smoke" "Cyan"
     Push-Location $Backend
     try {
-        return (Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\test_smoke.py"))
+        Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\test_smoke.py")
+        return (Get-NativeExit)
     } finally {
         Pop-Location
     }
@@ -133,12 +141,17 @@ function Invoke-Smoke {
 
 function Invoke-Selenium {
     Write-Ru ""
-    Write-Ru "Гоняю selenium" "Cyan"
+    Write-Ru "Гоняю selenium (откроется Edge)" "Cyan"
     Require-Site
     $env:SITE_PUBLIC_URL = $SiteUrl
+    # default headed; set SELENIUM_HEADLESS=1 for headless
+    if (-not $env:SELENIUM_HEADLESS) {
+        Write-Ru "окно Edge видно (headless: set SELENIUM_HEADLESS=1)" "DarkGray"
+    }
     Push-Location $Backend
     try {
-        return (Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\e2e\test_selenium_ui.py"))
+        Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\e2e\test_selenium_ui.py")
+        return (Get-NativeExit)
     } finally {
         Pop-Location
     }
@@ -152,7 +165,7 @@ function Invoke-Locust {
     if (-not (Test-Path $Reports)) { New-Item -ItemType Directory -Path $Reports | Out-Null }
     Push-Location $Backend
     try {
-        return (Invoke-Native -Exe $VenvPython -ArgumentList @(
+        Invoke-Native -Exe $VenvPython -ArgumentList @(
             "-m", "locust",
             "-f", "tests\load\locustfile.py",
             "--host", $SiteUrl,
@@ -161,7 +174,8 @@ function Invoke-Locust {
             "-r", "2",
             "-t", "30s",
             "--csv", "reports\load"
-        ))
+        )
+        return (Get-NativeExit)
     } finally {
         Pop-Location
     }
@@ -215,6 +229,21 @@ function Invoke-Postman {
     return 1
 }
 
+function Normalize-ExitCode($raw) {
+    # If stdout ever leaked into assignment, keep only the last integer-looking value
+    if ($null -eq $raw) { return 0 }
+    if ($raw -is [int]) { return [int]$raw }
+    if ($raw -is [System.Array]) {
+        foreach ($item in ($raw | Select-Object -Last 5)) {
+            if ($item -is [int]) { return [int]$item }
+            if ("$item" -match '^\d+$') { return [int]"$item" }
+        }
+        return 1
+    }
+    if ("$raw" -match '^\d+$') { return [int]"$raw" }
+    return 1
+}
+
 Write-Ru ""
 Write-Ru "Swaga тесты: $Mode" "Cyan"
 
@@ -228,13 +257,14 @@ switch ($Mode) {
     "postman" { $code = Invoke-Postman }
     "all" {
         $code = Invoke-Smoke
+        $code = Normalize-ExitCode $code
         if ($code -ne 0) { break }
         if (Test-SiteUp) {
-            $c2 = Invoke-Selenium
+            $c2 = Normalize-ExitCode (Invoke-Selenium)
             if ($c2 -ne 0) { $code = $c2 }
-            $c3 = Invoke-Postman
+            $c3 = Normalize-ExitCode (Invoke-Postman)
             if ($c3 -ne 0) { $code = $c3 }
-            $c4 = Invoke-Locust
+            $c4 = Normalize-ExitCode (Invoke-Locust)
             if ($c4 -ne 0) { $code = $c4 }
         } else {
             Write-Ru ""
@@ -243,6 +273,8 @@ switch ($Mode) {
         }
     }
 }
+
+$code = Normalize-ExitCode $code
 
 Write-Ru ""
 if ($code -eq 0) {
