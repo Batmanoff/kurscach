@@ -1,4 +1,4 @@
-﻿# Swaga — one-click test runners (Windows)
+﻿# Swaga tests (Windows)
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("smoke", "selenium", "locust", "postman", "all")]
@@ -33,59 +33,73 @@ function Find-Python {
 }
 
 function Invoke-Native {
-    # Run an external exe; stream output to the host; return only exit code.
-    # (Assigning & nativeExe output to a variable would capture stdout as the "return value".)
+    # Run external exe; print output; return only exit code.
+    # Don't name exe param FilePath: -f binds to -FilePath and breaks locust -f ....
+    # Pass args via -ArgumentList only.
+    # Locust logs to stderr; with Stop + 2>&1 that would kill the script - soften here.
     param(
         [Parameter(Mandatory = $true)]
-        [string]$FilePath,
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$ArgumentList
+        [string]$Exe,
+        [Parameter(Mandatory = $false)]
+        [string[]]$ArgumentList = @()
     )
-    & $FilePath @ArgumentList 2>&1 | ForEach-Object {
-        if ($_ -is [System.Management.Automation.ErrorRecord]) {
-            Write-Host $_.ToString()
-        } else {
-            Write-Host $_
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Exe @ArgumentList 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $t = $_.ToString()
+                if ($t) { Write-Host $t }
+            } else {
+                Write-Host $_
+            }
         }
+        return [int]$LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
-    return [int]$LASTEXITCODE
 }
 
 function Ensure-Venv {
     if (-not (Test-Path $Backend)) {
-        Write-Ru "[ошибка] Нет папки $Backend" "Red"
+        Write-Ru "Нет папки: $Backend" "Red"
         exit 1
     }
 
     if (-not (Test-Path $VenvPython)) {
         $py = Find-Python
         if (-not $py) {
-            Write-Ru "[ошибка] Python 3 не найден. Установите с python.org (Add to PATH)" "Red"
+            Write-Ru "Python 3 не нашёл. Поставь с python.org (Add to PATH)" "Red"
             Write-Ru "или: winget install Python.Python.3.12" "Yellow"
             exit 1
         }
-        Write-Ru "[..] Создаю .venv ($py)..." "Yellow"
+        Write-Ru "Делаю .venv ($py)..." "Yellow"
         $parts = $py -split " "
         if ($parts.Count -gt 1) { & $parts[0] $parts[1] -m venv "$Backend\.venv" }
         else { & $parts[0] -m venv "$Backend\.venv" }
         if (-not (Test-Path $VenvPython)) {
-            Write-Ru "[ошибка] Не удалось создать .venv" "Red"
+            Write-Ru ".venv не создался" "Red"
             exit 1
         }
     }
 
-    Write-Ru "[..] pip install (requirements + dev)..." "Yellow"
-    $pipUpgrade = Invoke-Native $VenvPython -m pip install --upgrade pip --quiet
+    Write-Ru "pip install..." "Yellow"
+    $pipUpgrade = Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pip", "install", "--upgrade", "pip", "--quiet")
     if ($pipUpgrade -ne 0) {
-        Write-Ru "[ошибка] pip upgrade не удался (exit $pipUpgrade)" "Red"
+        Write-Ru "pip upgrade упал ($pipUpgrade)" "Red"
         exit $pipUpgrade
     }
-    $pipInstall = Invoke-Native $VenvPython -m pip install -r "$Backend\requirements.txt" -r "$Backend\requirements-dev.txt" --quiet
+    $pipInstall = Invoke-Native -Exe $VenvPython -ArgumentList @(
+        "-m", "pip", "install",
+        "-r", "$Backend\requirements.txt",
+        "-r", "$Backend\requirements-dev.txt",
+        "--quiet"
+    )
     if ($pipInstall -ne 0) {
-        Write-Ru "[ошибка] pip install не удался (exit $pipInstall)" "Red"
+        Write-Ru "pip install упал ($pipInstall)" "Red"
         exit $pipInstall
     }
-    Write-Ru "[ok] Используем: $VenvPython" "Green"
+    Write-Ru "venv ок: $VenvPython" "Green"
 }
 
 function Test-SiteUp {
@@ -99,19 +113,19 @@ function Test-SiteUp {
 
 function Require-Site {
     if (-not (Test-SiteUp)) {
-        Write-Ru "[ошибка] Стенд не отвечает: $SiteUrl" "Red"
-        Write-Ru "Сначала запустите start.bat (или задайте SITE_PUBLIC_URL)." "Yellow"
+        Write-Ru "Сервер не отвечает: $SiteUrl" "Red"
+        Write-Ru "Ошибка - сначала start.bat (или SITE_PUBLIC_URL)" "Yellow"
         exit 1
     }
-    Write-Ru "[ok] Стенд доступен: $SiteUrl" "Green"
+    Write-Ru "Сервер ок: $SiteUrl" "Green"
 }
 
 function Invoke-Smoke {
     Write-Ru ""
-    Write-Ru "=== Дымовые тесты pytest (tests/test_smoke.py) ===" "Cyan"
+    Write-Ru "Гоняю smoke" "Cyan"
     Push-Location $Backend
     try {
-        return (Invoke-Native $VenvPython -m pytest -v tests\test_smoke.py)
+        return (Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\test_smoke.py"))
     } finally {
         Pop-Location
     }
@@ -119,12 +133,12 @@ function Invoke-Smoke {
 
 function Invoke-Selenium {
     Write-Ru ""
-    Write-Ru "=== Selenium E2E (Edge headless) ===" "Cyan"
+    Write-Ru "Гоняю selenium" "Cyan"
     Require-Site
     $env:SITE_PUBLIC_URL = $SiteUrl
     Push-Location $Backend
     try {
-        return (Invoke-Native $VenvPython -m pytest -v tests\e2e\test_selenium_ui.py)
+        return (Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\e2e\test_selenium_ui.py"))
     } finally {
         Pop-Location
     }
@@ -132,14 +146,22 @@ function Invoke-Selenium {
 
 function Invoke-Locust {
     Write-Ru ""
-    Write-Ru "=== Locust (headless, 30с, 10 users) ===" "Cyan"
+    Write-Ru "Гоняю locust (30 сек, 10 юзеров)" "Cyan"
     Require-Site
     $Reports = Join-Path $Backend "reports"
     if (-not (Test-Path $Reports)) { New-Item -ItemType Directory -Path $Reports | Out-Null }
     Push-Location $Backend
     try {
-        return (Invoke-Native $VenvPython -m locust -f tests\load\locustfile.py --host $SiteUrl `
-            --headless -u 10 -r 2 -t 30s --csv "reports\load")
+        return (Invoke-Native -Exe $VenvPython -ArgumentList @(
+            "-m", "locust",
+            "-f", "tests\load\locustfile.py",
+            "--host", $SiteUrl,
+            "--headless",
+            "-u", "10",
+            "-r", "2",
+            "-t", "30s",
+            "--csv", "reports\load"
+        ))
     } finally {
         Pop-Location
     }
@@ -147,27 +169,26 @@ function Invoke-Locust {
 
 function Invoke-Postman {
     Write-Ru ""
-    Write-Ru "=== HTTP-проверки как в Postman-коллекции ===" "Cyan"
+    Write-Ru "Гоняю postman-роуты" "Cyan"
     Require-Site
     if (-not (Test-Path $PostmanCollection)) {
-        Write-Ru "[!] Коллекция не найдена: $PostmanCollection" "Yellow"
+        Write-Ru "Коллекции нет: $PostmanCollection" "Yellow"
     } else {
-        Write-Ru "[ok] Коллекция: $PostmanCollection" "Green"
-        Write-Ru "    (можно открыть в Postman → Import)" "DarkGray"
+        Write-Ru "Коллекция: $PostmanCollection" "Green"
+        Write-Ru "(можно импортнуть в Postman)" "DarkGray"
     }
 
     $paths = @("/api/health", "/", "/catalog", "/login", "/admin")
     $fail = 0
     foreach ($p in $paths) {
         try {
-            # AllowRedirect=$false so /admin redirect is visible
             $r = Invoke-WebRequest -Uri "$SiteUrl$p" -UseBasicParsing -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction SilentlyContinue
             $code = [int]$r.StatusCode
         } catch {
             if ($_.Exception.Response) {
                 $code = [int]$_.Exception.Response.StatusCode
             } else {
-                Write-Ru "  FAIL  $p  ($($_.Exception.Message))" "Red"
+                Write-Ru "fail $p ($($_.Exception.Message))" "Red"
                 $fail++
                 continue
             }
@@ -179,25 +200,23 @@ function Invoke-Postman {
             $ok = ($code -eq 200)
         }
         if ($ok) {
-            Write-Ru "  OK    $p  → $code" "Green"
+            Write-Ru "ok  $p -> $code" "Green"
         } else {
-            Write-Ru "  FAIL  $p  → $code" "Red"
+            Write-Ru "fail $p -> $code" "Red"
             $fail++
         }
     }
 
     if ($fail -eq 0) {
-        Write-Ru "[ok] Все маршруты коллекции ответили как ожидалось" "Green"
+        Write-Ru "Роуты ок" "Green"
         return 0
     }
-    Write-Ru "[ошибка] Провалено проверок: $fail" "Red"
+    Write-Ru "Упало проверок: $fail" "Red"
     return 1
 }
 
 Write-Ru ""
-Write-Ru "========================================" "Cyan"
-Write-Ru "  Swaga — тесты: $Mode" "Cyan"
-Write-Ru "========================================" "Cyan"
+Write-Ru "Swaga тесты: $Mode" "Cyan"
 
 Ensure-Venv
 
@@ -219,16 +238,16 @@ switch ($Mode) {
             if ($c4 -ne 0) { $code = $c4 }
         } else {
             Write-Ru ""
-            Write-Ru "[!] Стенд не запущен — Selenium / Postman / Locust пропущены." "Yellow"
-            Write-Ru "    Запустите start.bat, затем test-selenium.bat / test-postman.bat / test-locust.bat" "Yellow"
+            Write-Ru "Сервер не запущен - selenium/postman/locust пропускаю" "Yellow"
+            Write-Ru "Сначала start.bat, потом остальные bat" "Yellow"
         }
     }
 }
 
 Write-Ru ""
 if ($code -eq 0) {
-    Write-Ru "Готово. Exit code: 0" "Green"
+    Write-Ru "Готово" "Green"
 } else {
-    Write-Ru "Есть ошибки. Exit code: $code" "Red"
+    Write-Ru "Упало (exit $code)" "Red"
 }
 exit $code
