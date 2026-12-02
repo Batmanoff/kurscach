@@ -141,13 +141,9 @@ function Invoke-Smoke {
 
 function Invoke-Selenium {
     Write-Ru ""
-    Write-Ru "Гоняю selenium (откроется Edge)" "Cyan"
+    Write-Ru "Selenium" "Cyan"
     Require-Site
     $env:SITE_PUBLIC_URL = $SiteUrl
-    # default headed; set SELENIUM_HEADLESS=1 for headless
-    if (-not $env:SELENIUM_HEADLESS) {
-        Write-Ru "окно Edge видно (headless: set SELENIUM_HEADLESS=1)" "DarkGray"
-    }
     Push-Location $Backend
     try {
         Invoke-Native -Exe $VenvPython -ArgumentList @("-m", "pytest", "-v", "tests\e2e\test_selenium_ui.py")
