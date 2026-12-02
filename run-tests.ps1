@@ -1,4 +1,4 @@
-# Swaga — one-click test runners (Windows)
+﻿# Swaga - one-click test runners (Windows)
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("smoke", "selenium", "locust", "postman", "all")]
@@ -85,6 +85,42 @@ function Require-Site {
     Write-Ru "[ok] Стенд доступен: $SiteUrl" "Green"
 }
 
+function Get-LocalListenPids([int]$Port) {
+    $ids = @()
+    try {
+        $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+        foreach ($c in $conns) {
+            if ($c.OwningProcess -and $c.OwningProcess -ne 0) {
+                $ids += [int]$c.OwningProcess
+            }
+        }
+    } catch { }
+    return @($ids | Select-Object -Unique)
+}
+
+function Assert-FlaskSurvived {
+    # Locust is HTTP-only. Never Stop-Process Flask / :5000 from this script.
+    param(
+        [int[]]$BeforePids,
+        [string]$Label = "locust"
+    )
+    $after = Get-LocalListenPids 5000
+    $aliveBefore = @()
+    foreach ($procId in $BeforePids) {
+        if (Get-Process -Id $procId -ErrorAction SilentlyContinue) { $aliveBefore += $procId }
+    }
+    if (-not (Test-SiteUp)) {
+        Write-Ru ""
+        Write-Ru "[ошибка] После $Label сервер не отвечает на $SiteUrl/api/health" "Red"
+        Write-Ru ("Flask PID до: {0}; живы: {1}; listen сейчас: {2}" -f `
+            ($BeforePids -join ', '), ($aliveBefore -join ', '), ($after -join ', ')) "Yellow"
+        Write-Ru "Перезапустите start.bat. test-locust.bat не должен гасить процесс на :5000." "Yellow"
+        return $false
+    }
+    Write-Ru "[ok] Flask после $Label жив (health 200)" "Green"
+    return $true
+}
+
 function Invoke-Smoke {
     Write-Ru ""
     Write-Ru "=== Дымовые тесты pytest (tests/test_smoke.py) ===" "Cyan"
@@ -113,18 +149,40 @@ function Invoke-Selenium {
 
 function Invoke-Locust {
     Write-Ru ""
-    Write-Ru "=== Locust (headless, 30с, 10 users) ===" "Cyan"
+    Write-Ru "=== Locust (headless, 30s, 10 users) ===" "Cyan"
     Require-Site
+    # Snapshot Flask; Locust must not kill the server (no Stop-Process / taskkill here).
+    $flaskPids = Get-LocalListenPids 5000
+    Write-Ru ("[i] Flask PID на :5000 (не трогаем): {0}" -f ($flaskPids -join ', ')) "DarkGray"
     $Reports = Join-Path $Backend "reports"
     if (-not (Test-Path $Reports)) { New-Item -ItemType Directory -Path $Reports | Out-Null }
     Push-Location $Backend
+    $code = 1
+    $prevEap = $ErrorActionPreference
+    # Locust logs to stderr; with Stop that aborts the script - soften for this run only.
+    $ErrorActionPreference = "Continue"
     try {
-        & $VenvPython -m locust -f tests\load\locustfile.py --host $SiteUrl `
-            --headless -u 10 -r 2 -t 30s --csv "reports\load"
-        return $LASTEXITCODE
+        & $VenvPython -m locust `
+            -f tests\load\locustfile.py `
+            --host $SiteUrl `
+            --headless -u 10 -r 2 -t 30s `
+            --csv "reports\load" 2>&1 | ForEach-Object {
+                if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                    $t = $_.ToString()
+                    if ($t) { Write-Host $t }
+                } else {
+                    Write-Host $_
+                }
+            }
+        $code = [int]$LASTEXITCODE
     } finally {
+        $ErrorActionPreference = $prevEap
         Pop-Location
     }
+    if (-not (Assert-FlaskSurvived -BeforePids $flaskPids -Label "locust")) {
+        if ($code -eq 0) { $code = 2 }
+    }
+    return $code
 }
 
 function Invoke-Postman {
@@ -135,7 +193,7 @@ function Invoke-Postman {
         Write-Ru "[!] Коллекция не найдена: $PostmanCollection" "Yellow"
     } else {
         Write-Ru "[ok] Коллекция: $PostmanCollection" "Green"
-        Write-Ru "    (можно открыть в Postman → Import)" "DarkGray"
+        Write-Ru "    (можно открыть в Postman -> Import)" "DarkGray"
     }
 
     $paths = @("/api/health", "/", "/catalog", "/login", "/admin")
@@ -161,9 +219,9 @@ function Invoke-Postman {
             $ok = ($code -eq 200)
         }
         if ($ok) {
-            Write-Ru "  OK    $p  → $code" "Green"
+            Write-Ru "  OK    $p  -> $code" "Green"
         } else {
-            Write-Ru "  FAIL  $p  → $code" "Red"
+            Write-Ru "  FAIL  $p  -> $code" "Red"
             $fail++
         }
     }
@@ -178,7 +236,7 @@ function Invoke-Postman {
 
 Write-Ru ""
 Write-Ru "========================================" "Cyan"
-Write-Ru "  Swaga — тесты: $Mode" "Cyan"
+Write-Ru "  Swaga - тесты: $Mode" "Cyan"
 Write-Ru "========================================" "Cyan"
 
 Ensure-Venv
@@ -201,7 +259,7 @@ switch ($Mode) {
             if ($c4 -ne 0) { $code = $c4 }
         } else {
             Write-Ru ""
-            Write-Ru "[!] Стенд не запущен — Selenium / Postman / Locust пропущены." "Yellow"
+            Write-Ru "[!] Стенд не запущен - Selenium / Postman / Locust пропущены." "Yellow"
             Write-Ru "    Запустите start.bat, затем test-selenium.bat / test-postman.bat / test-locust.bat" "Yellow"
         }
     }

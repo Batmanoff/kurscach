@@ -104,7 +104,15 @@ if (-not (Test-Path $DbPath)) {
 }
 
 if (Test-PortInUse 5000) {
-    Write-Ru "[!] Порт 5000 занят — запустите stop.bat или закройте старый процесс" "Yellow"
+    Write-Ru "[!] Порт 5000 занят — останавливаю старый процесс..." "Yellow"
+    & (Join-Path $Root "stop.ps1")
+    Start-Sleep -Seconds 1
+    if (Test-PortInUse 5000) {
+        Write-Ru "[ошибка] Порт 5000 всё ещё занят. Закройте процесс вручную и повторите." "Red"
+        Read-Host "Enter чтобы закрыть"
+        exit 1
+    }
+    Write-Ru "[ok] Старый процесс остановлен" "Green"
 }
 
 $backendCmd = @"

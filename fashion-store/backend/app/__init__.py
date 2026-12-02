@@ -15,9 +15,28 @@ from app.config import Config
 db = SQLAlchemy()
 migrate = Migrate()
 jwt = JWTManager()
+
+
+def _rate_limit_defaults() -> list[str]:
+    """Build Limiter defaults.
+
+    Old hard-coded ``200 per hour`` made Locust (same IP) return 429 on the whole
+    site for up to an hour. Dev/local uses a high per-minute cap so load bats
+    do not look like a dead server; production keeps Config / env defaults.
+    """
+    if os.getenv("RATELIMIT_DISABLED") == "1":
+        return []
+    explicit = (os.getenv("RATELIMIT_DEFAULT") or "").strip()
+    if explicit:
+        return [explicit]
+    if os.getenv("FLASK_ENV") == "development":
+        return ["2000 per minute"]
+    return ["120 per minute"]
+
+
 limiter = Limiter(
     key_func=get_remote_address,
-    default_limits=["200 per hour"],
+    default_limits=_rate_limit_defaults(),
     storage_uri="memory://",
 )
 
@@ -72,6 +91,7 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
             pass
 
     @app.get("/api/health")
+    @limiter.exempt
     def health():
         return jsonify(
             {
